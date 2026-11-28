@@ -24,15 +24,42 @@ records how many instances each setting flags so the choice is auditable.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import cv2
 import numpy as np
+from PIL import Image, ImageOps
 
 EROSION_KERNEL_SIZE = 5
 GLARE_V_MIN = 240
 GLARE_S_MAX = 40
 SHADOW_V_MAX = 25
 MIN_COUNTED_PIXELS = 150
+
+
+def load_image_bgr(path: str | Path, expected_width: int | None = None, expected_height: int | None = None) -> np.ndarray:
+    """Load an image as a BGR array with EXIF orientation applied.
+
+    Plain cv2.imread() ignores EXIF orientation and returns the raw sensor
+    pixel layout. LaboroTomato's polygons are authored against the
+    EXIF-corrected (displayed) size, so loading with cv2.imread alone
+    produces a pixel array whose shape disagrees with the mask for any
+    rotated phone photo (see Phase 1's check_rotation). Always go through
+    PIL + exif_transpose instead so the array always matches the COCO
+    width/height used to build the mask.
+    """
+    with Image.open(path) as im:
+        corrected = ImageOps.exif_transpose(im)
+        rgb = np.array(corrected.convert("RGB"))
+    bgr = np.ascontiguousarray(rgb[:, :, ::-1])
+    if expected_width is not None and expected_height is not None:
+        h, w = bgr.shape[:2]
+        if (w, h) != (expected_width, expected_height):
+            raise ValueError(
+                f"{path}: loaded size {(w, h)} does not match expected COCO size "
+                f"{(expected_width, expected_height)} even after EXIF correction."
+            )
+    return bgr
 
 
 def polygon_to_mask(segmentation: list[list[float]], height: int, width: int) -> np.ndarray:
