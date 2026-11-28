@@ -37,20 +37,29 @@ class CocoSplit:
 
 
 def find_annotation_file(split_dir: Path) -> Path:
-    """Locate the single COCO-style *.json file inside a split directory.
+    """Locate the COCO-style *.json annotation file for a split directory.
 
-    LaboroTomato's exact annotation filename differs across mirrors/releases,
-    so we search for it instead of hardcoding a name.
+    LaboroTomato's release layout keeps images and annotations separate:
+    ``laboro_tomato/{train,test}/`` hold only images, while
+    ``laboro_tomato/annotations/{train,test}.json`` hold the COCO labels. We
+    also fall back to a *.json sitting directly inside split_dir, in case a
+    different mirror/release bundles them together.
     """
     split_dir = Path(split_dir)
+    sibling_annotations = split_dir.parent / "annotations" / f"{split_dir.name}.json"
+    if sibling_annotations.is_file():
+        return sibling_annotations
+
     candidates = sorted(split_dir.glob("*.json"))
-    if not candidates:
-        raise FileNotFoundError(f"No .json annotation file found in {split_dir}")
+    if len(candidates) == 1:
+        return candidates[0]
     if len(candidates) > 1:
         raise FileNotFoundError(
             f"Expected exactly one .json annotation file in {split_dir}, found: {candidates}"
         )
-    return candidates[0]
+    raise FileNotFoundError(
+        f"No annotation file found. Checked {sibling_annotations} and for a *.json inside {split_dir}."
+    )
 
 
 def load_split(split_dir: Path) -> CocoSplit:
