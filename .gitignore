@@ -1,0 +1,14 @@
+PLAN.md
+
+# Dataset, images, weights, and cache files (Approach B, Phase 0)
+approach_b/data/
+approach_b/**/images/
+*.pt
+*.pth
+*.cache
+__pycache__/
+*.pyc
+# Failure-case crops are derived dataset images, not report figures -> ignore
+approach_b/results/failures/*
+!approach_b/results/failures/.gitkeep
+!approach_b/results/failures/*.csv
