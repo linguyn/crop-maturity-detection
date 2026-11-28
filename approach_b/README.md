@@ -8,7 +8,52 @@ tomatoes, as part of the CPS 843 crop maturity detection project.
 
 **Dataset:** [LaboroTomato](https://github.com/laboroai/LaboroTomato)
 
-Full setup and usage instructions will be added once the pipeline is
-packaged (see `plan.md`, Phase 7).
-
 See `plan.md` in this folder for the full phase-by-phase plan and progress log.
+
+## Status
+
+Phases 1-3 are implemented in `src/` and exercised by one notebook per phase
+in `notebooks/`. They have been validated against a synthetic mini-dataset
+only; running them against the real LaboroTomato data (which lives on Google
+Drive, not in this repo) and checking the results against `plan.md` is still
+outstanding.
+
+## Layout
+
+```
+approach_b/
+├── src/
+│   ├── data.py         # Phase 1: load LaboroTomato COCO labels, merge to 3 stages
+│   ├── masks.py         # Phase 2: polygon/bbox masks, erosion, glare/shadow exclusion
+│   ├── color_rules.py   # Phase 3: HSV/Lab/RGB red-pink pixel rules, %red formula
+│   └── viz.py            # figure helpers used by the phase notebooks
+├── notebooks/
+│   ├── phase1_data_verification.ipynb
+│   ├── phase2_mask_extraction.ipynb
+│   └── phase3_color_rules.ipynb
+├── configs/              # tuned thresholds, saved in later phases
+└── results/
+    ├── results.csv
+    ├── figures/
+    └── failures/
+```
+
+## How to run (Colab)
+
+Each notebook mounts Google Drive and expects the LaboroTomato dataset at
+`laboro_tomato/{train,test}/` under the repo root on Drive (same layout
+produced by `01_setup_data.ipynb`). Run the notebooks in order:
+
+1. `phase1_data_verification.ipynb` — loads and merges the labels, verifies
+   class counts, checks for missing/rotated images, and pickles the
+   flattened annotation tables to `approach_b/data/` for later phases.
+2. `phase2_mask_extraction.ipynb` — builds cleaned tomato masks, flags
+   too-small instances, and saves `results/figures/tomato_cutouts.png`.
+3. `phase3_color_rules.ipynb` — computes %red per instance in all three
+   color spaces and saves `results/figures/pixel_distributions.png`.
+
+`approach_b/data/` holds intermediate pickles and is git-ignored; rerun
+Phase 1 after pulling if you don't have it locally.
+
+Full usage instructions for the packaged module will be added once Approach
+B is finalized (see `plan.md`, Phase 7).
