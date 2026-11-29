@@ -59,6 +59,113 @@ def plot_tomato_cutouts(samples: list[dict], save_path: str | Path, red_masks: l
     plt.close(fig)
 
 
+def plot_coverage_histograms(
+    pct_red_by_class: dict[str, np.ndarray],
+    c1: float,
+    c2: float,
+    save_path: str | Path,
+    title: str | None = None,
+) -> None:
+    """Phase 4: one %red histogram per true class, with the two tuned cutoffs drawn as lines."""
+    fig, ax = plt.subplots(figsize=(7, 4))
+    colors = {"green": "tab:green", "half_ripened": "tab:orange", "fully_ripened": "tab:red"}
+
+    for stage_name, values in pct_red_by_class.items():
+        ax.hist(
+            values, bins=40, range=(0, 100), alpha=0.5, density=True,
+            label=stage_name, color=colors.get(stage_name),
+        )
+
+    ax.axvline(c1, color="black", linestyle="--", linewidth=1.5, label=f"c1 = {c1:.0f}")
+    ax.axvline(c2, color="black", linestyle=":", linewidth=1.5, label=f"c2 = {c2:.0f}")
+    ax.set_xlabel("% red")
+    ax.set_ylabel("density")
+    ax.set_title(title or "Coverage (% red) by true class")
+    ax.legend()
+
+    fig.tight_layout()
+    save_path = Path(save_path)
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(save_path, dpi=150)
+    plt.close(fig)
+
+
+def plot_confusion_matrices(
+    confusion_by_color_space: dict[str, np.ndarray],
+    class_names: list[str],
+    save_path: str | Path,
+) -> None:
+    """Phase 5: one confusion-matrix heatmap per color space, side by side."""
+    n = len(confusion_by_color_space)
+    fig, axes = plt.subplots(1, n, figsize=(4 * n, 4))
+    if n == 1:
+        axes = [axes]
+
+    for ax, (color_space, cm) in zip(axes, confusion_by_color_space.items()):
+        cm_norm = cm / cm.sum(axis=1, keepdims=True).clip(min=1)
+        im = ax.imshow(cm_norm, cmap="Blues", vmin=0, vmax=1)
+        ax.set_xticks(range(len(class_names)))
+        ax.set_yticks(range(len(class_names)))
+        ax.set_xticklabels(class_names, rotation=45, ha="right")
+        ax.set_yticklabels(class_names)
+        ax.set_xlabel("predicted")
+        ax.set_ylabel("true")
+        ax.set_title(color_space)
+        for i in range(len(class_names)):
+            for j in range(len(class_names)):
+                ax.text(j, i, int(cm[i, j]), ha="center", va="center", fontsize=9)
+        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+
+    fig.tight_layout()
+    save_path = Path(save_path)
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(save_path, dpi=150)
+    plt.close(fig)
+
+
+def plot_lighting_robustness(results_df, save_path: str | Path) -> None:
+    """Phase 6: grouped bar chart of macro-F1 per lighting condition per color space.
+
+    `results_df` needs columns: condition, color_space, corrected (bool), macro_f1.
+    Corrected and uncorrected bars for the same (condition, color_space) are
+    drawn side by side.
+    """
+    conditions = list(results_df["condition"].unique())
+    color_spaces = list(results_df["color_space"].unique())
+    n_groups = len(conditions)
+    n_bars = len(color_spaces) * 2  # corrected / uncorrected per color space
+    width = 0.8 / n_bars
+
+    fig, ax = plt.subplots(figsize=(1.8 * n_groups + 2, 5))
+    x = np.arange(n_groups)
+    hatches = {False: "", True: "//"}
+
+    bar_i = 0
+    for color_space in color_spaces:
+        for corrected in (False, True):
+            subset = results_df[(results_df["color_space"] == color_space) & (results_df["corrected"] == corrected)]
+            heights = [
+                subset[subset["condition"] == c]["macro_f1"].values[0] if c in subset["condition"].values else 0
+                for c in conditions
+            ]
+            offset = (bar_i - n_bars / 2 + 0.5) * width
+            label = f"{color_space} ({'corrected' if corrected else 'raw'})"
+            ax.bar(x + offset, heights, width=width, label=label, hatch=hatches[corrected])
+            bar_i += 1
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(conditions)
+    ax.set_ylabel("macro-F1")
+    ax.set_title("Lighting robustness: macro-F1 per condition, with/without gray-world correction")
+    ax.legend(fontsize=8, ncol=2)
+
+    fig.tight_layout()
+    save_path = Path(save_path)
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(save_path, dpi=150)
+    plt.close(fig)
+
+
 def plot_pixel_distributions(values_by_class: dict[str, dict[str, np.ndarray]], save_path: str | Path) -> None:
     """Hue and a* histograms, one line per true class, for Phase 3.
 

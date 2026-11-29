@@ -20,6 +20,29 @@ import cv2
 import numpy as np
 
 
+def hsv_redness_components(image_bgr: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return (hue, sat, val) arrays, the raw inputs to the HSV rule.
+
+    Split out from `is_red_hsv` so Phase 4's threshold search can convert an
+    image to HSV once per instance and then sweep `sat_min` cheaply, instead
+    of re-running cv2.cvtColor for every candidate threshold.
+    """
+    hsv = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2HSV)
+    return hsv[..., 0], hsv[..., 1], hsv[..., 2]
+
+
+def lab_a_star(image_bgr: np.ndarray) -> np.ndarray:
+    """Return the Lab a* (green<->red) channel, the raw input to the Lab rule."""
+    lab = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2LAB)
+    return lab[..., 1]
+
+
+def rgb_red_green_diff(image_bgr: np.ndarray) -> np.ndarray:
+    """Return (red - green) per pixel, the raw input to the RGB rule."""
+    b, g, r = image_bgr[..., 0].astype(np.int16), image_bgr[..., 1].astype(np.int16), image_bgr[..., 2].astype(np.int16)
+    return r - g
+
+
 def is_red_hsv(
     image_bgr: np.ndarray,
     hue_max_red: int = 10,
@@ -32,8 +55,7 @@ def is_red_hsv(
     A pixel counts as red/pink if hue <= hue_max_red OR hue >= hue_min_red,
     and it is saturated/bright enough that its hue is trustworthy.
     """
-    hsv = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2HSV)
-    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    h, s, v = hsv_redness_components(image_bgr)
     hue_is_red = (h <= hue_max_red) | (h >= hue_min_red)
     trustworthy = (s >= sat_min) & (v >= val_min)
     return (hue_is_red & trustworthy).astype(np.uint8) * 255
@@ -41,15 +63,13 @@ def is_red_hsv(
 
 def is_red_lab(image_bgr: np.ndarray, a_thresh: int = 150) -> np.ndarray:
     """Red/pink mask via the Lab a* (green<->red) channel."""
-    lab = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2LAB)
-    a = lab[..., 1]
+    a = lab_a_star(image_bgr)
     return (a >= a_thresh).astype(np.uint8) * 255
 
 
 def is_red_rgb(image_bgr: np.ndarray, rg_diff_thresh: int = 20) -> np.ndarray:
     """Naive RGB baseline: red channel clearly larger than green."""
-    b, g, r = image_bgr[..., 0].astype(np.int16), image_bgr[..., 1].astype(np.int16), image_bgr[..., 2].astype(np.int16)
-    return ((r - g) >= rg_diff_thresh).astype(np.uint8) * 255
+    return (rgb_red_green_diff(image_bgr) >= rg_diff_thresh).astype(np.uint8) * 255
 
 
 COLOR_RULES = {

@@ -4,6 +4,8 @@ PLAN.md
 approach_b/data/*
 !approach_b/data/*.pkl
 approach_b/**/images/
+approach_b/report_outline.md
+approach_b/report_draft.md
 *.pt
 *.pth
 *.cache
