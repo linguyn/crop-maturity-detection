@@ -1,5 +1,3 @@
-PLAN.md
-
 # Dataset, images, weights, and cache files (Approach B, Phase 0)
 approach_b/data/*
 !approach_b/data/*.pkl

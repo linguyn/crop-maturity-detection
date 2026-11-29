@@ -1,1 +1,4 @@
-phase,experiment,color_space,region_type,split,accuracy,macro_f1,f1_green,f1_half,f1_full,far_error_rate,notes
+phase,experiment,color_space,split,accuracy,macro_f1
+4,train_cutoff_search,hsv,train,0.8573448142912222,0.7345411602295101
+4,train_cutoff_search,lab,train,0.8498907595424753,0.7227525032843465
+4,train_cutoff_search,rgb,train,0.8513044595810307,0.7186781481746989

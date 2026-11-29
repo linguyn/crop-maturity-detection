@@ -13,20 +13,18 @@ def _bgr_to_rgb(img_bgr: np.ndarray) -> np.ndarray:
     return cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
 
 
-def plot_tomato_cutouts(samples: list[dict], save_path: str | Path, red_masks: list | None = None) -> None:
-    """Visual-check figure: original crop | counted pixels | ignored pixels (| red pixels).
+def plot_tomato_cutouts(samples: list[dict], save_path: str | Path) -> None:
+    """Visual-check figure: original crop | counted pixels | ignored pixels.
 
     Each entry in `samples` needs: crop_bgr, counted_mask, ignored_mask, title.
-    Pass `red_masks` (same length/order as samples) to add the Phase 4 third
-    column showing which counted pixels were classified red/pink.
     """
     n = len(samples)
-    n_cols = 4 if red_masks is not None else 3
+    n_cols = 3
     fig, axes = plt.subplots(n, n_cols, figsize=(3 * n_cols, 3 * n))
     if n == 1:
         axes = axes.reshape(1, -1)
 
-    col_titles = ["crop", "counted pixels", "ignored pixels"] + (["red/pink pixels"] if red_masks is not None else [])
+    col_titles = ["crop", "counted pixels", "ignored pixels"]
 
     for row, sample in enumerate(samples):
         crop_rgb = _bgr_to_rgb(sample["crop_bgr"])
@@ -40,11 +38,6 @@ def plot_tomato_cutouts(samples: list[dict], save_path: str | Path, red_masks: l
         ignored_overlay = crop_rgb.copy()
         ignored_overlay[sample["ignored_mask"] == 0] = 0
         axes[row, 2].imshow(ignored_overlay)
-
-        if red_masks is not None:
-            red_overlay = crop_rgb.copy()
-            red_overlay[red_masks[row] == 0] = 0
-            axes[row, 3].imshow(red_overlay)
 
         for col in range(n_cols):
             axes[row, col].set_xticks([])
@@ -115,49 +108,6 @@ def plot_confusion_matrices(
             for j in range(len(class_names)):
                 ax.text(j, i, int(cm[i, j]), ha="center", va="center", fontsize=9)
         fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
-
-    fig.tight_layout()
-    save_path = Path(save_path)
-    save_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(save_path, dpi=150)
-    plt.close(fig)
-
-
-def plot_lighting_robustness(results_df, save_path: str | Path) -> None:
-    """Phase 6: grouped bar chart of macro-F1 per lighting condition per color space.
-
-    `results_df` needs columns: condition, color_space, corrected (bool), macro_f1.
-    Corrected and uncorrected bars for the same (condition, color_space) are
-    drawn side by side.
-    """
-    conditions = list(results_df["condition"].unique())
-    color_spaces = list(results_df["color_space"].unique())
-    n_groups = len(conditions)
-    n_bars = len(color_spaces) * 2  # corrected / uncorrected per color space
-    width = 0.8 / n_bars
-
-    fig, ax = plt.subplots(figsize=(1.8 * n_groups + 2, 5))
-    x = np.arange(n_groups)
-    hatches = {False: "", True: "//"}
-
-    bar_i = 0
-    for color_space in color_spaces:
-        for corrected in (False, True):
-            subset = results_df[(results_df["color_space"] == color_space) & (results_df["corrected"] == corrected)]
-            heights = [
-                subset[subset["condition"] == c]["macro_f1"].values[0] if c in subset["condition"].values else 0
-                for c in conditions
-            ]
-            offset = (bar_i - n_bars / 2 + 0.5) * width
-            label = f"{color_space} ({'corrected' if corrected else 'raw'})"
-            ax.bar(x + offset, heights, width=width, label=label, hatch=hatches[corrected])
-            bar_i += 1
-
-    ax.set_xticks(x)
-    ax.set_xticklabels(conditions)
-    ax.set_ylabel("macro-F1")
-    ax.set_title("Lighting robustness: macro-F1 per condition, with/without gray-world correction")
-    ax.legend(fontsize=8, ncol=2)
 
     fig.tight_layout()
     save_path = Path(save_path)
