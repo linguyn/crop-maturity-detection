@@ -13,3 +13,5 @@ __pycache__/
 approach_b/results/failures/*
 !approach_b/results/failures/.gitkeep
 !approach_b/results/failures/*.csv
+.venv/
+!approach_a/weights/best.pt
